@@ -28,26 +28,22 @@ import com.my.mealse.util.NodeManager;
 import com.my.mealse.util.SecureAuthManager;
 
 import java.util.List;
+import android.widget.TextView;
+
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Environment;
+import android.provider.Settings;
+import android.widget.Switch;
+import android.widget.TextView;
 
 /**
  * ★ РЕВИЗИЯ: SettingsActivity — только настройки + управление узлами.
  *
- * Убрано:
- *  - Кнопка «Проверить доступность узла» (btn_check_node) — теперь в MainActivity.
- *  - Кнопка «VPN (клиент/сервер)» (btn_test_gateway) — теперь MainActivity.
- *  - Кнопка «Остановить передачу файлов» (btn_stop_file_transfer) — теперь MainActivity.
- *  - Методы: onCheckNodeClicked, performNodeCheck, stopFileTransferService,
- *    openTunnelActivity, initiateConnection.
- *  - Поля: btnCheckNode, btnStopFileTransfer, btnTestGateway,
- *    selectedNodeForCheck, pingInProgress.
+ * Убрано: - Кнопка «Проверить доступность узла» (btn_check_node) — теперь в MainActivity. - Кнопка «VPN (клиент/сервер)» (btn_test_gateway) — теперь MainActivity. - Кнопка «Остановить передачу файлов» (btn_stop_file_transfer) — теперь MainActivity. - Методы: onCheckNodeClicked, performNodeCheck, stopFileTransferService, openTunnelActivity, initiateConnection. - Поля: btnCheckNode, btnStopFileTransfer, btnTestGateway, selectedNodeForCheck, pingInProgress.
  *
- * Оставлено:
- *  - «Показать данные устройства».
- *  - «Добавить устройство вручную».
- *  - Список узлов (действия: Настроить режим / Редактировать / Удалить).
- *  - Поведение (автозапуск, фон).
- *  - TURN и центральный сервер.
- *  - «Сохранить настройки».
+ * Оставлено: - «Показать данные устройства». - «Добавить устройство вручную». - Список узлов (действия: Настроить режим / Редактировать / Удалить). - Поведение (автозапуск, фон). - TURN и центральный сервер. - «Сохранить настройки».
  */
 public class SettingsActivity extends BaseActivity {
 
@@ -71,6 +67,17 @@ public class SettingsActivity extends BaseActivity {
   // Центральный сервер
   private EditText etCentralUrl, etCentralUsername, etCentralCredential;
   private Button btnCentralClear;
+
+  private RadioGroup rgLogLocation;
+  private TextView tvLogPath;
+  private boolean applyingLogLocation = false;
+
+  private static final int REQ_PERMS = 4802;
+
+  private static final int K_ALL_FILES = 0, K_STORAGE = 1, K_CAMERA = 2, K_MIC = 3, K_NEARBY = 4,
+      K_NOTIF = 5;
+
+  private Switch swAllFiles, swStorage, swCamera, swMic, swNearby, swNotif;
 
   // ============================================================
   // Lifecycle
@@ -141,20 +148,14 @@ public class SettingsActivity extends BaseActivity {
     etCentralCredential = findViewById(R.id.edit_central_credential);
     btnCentralClear = findViewById(R.id.btn_central_clear);
 
-    log.log("  Найдено: listSavedNodes=" + (listSavedNodes != null)
-        + ", btnShowMyDevice=" + (btnShowMyDevice != null)
-        + ", btnAddNode=" + (btnAddNode != null)
-        + ", btnSaveSettings=" + (btnSaveSettings != null)
-        + ", btnResetTurn=" + (btnResetTurn != null)
-        + ", cbAutoStart=" + (cbAutoStart != null)
-        + ", cbBackground=" + (cbBackground != null)
-        + ", cbUseTurn=" + (cbUseTurn != null)
-        + ", editTurnUrl=" + (editTurnUrl != null)
-        + ", editTurnUsername=" + (editTurnUsername != null)
-        + ", editTurnCredential=" + (editTurnCredential != null)
-        + ", etCentralUrl=" + (etCentralUrl != null)
-        + ", etCentralUsername=" + (etCentralUsername != null)
-        + ", etCentralCredential=" + (etCentralCredential != null)
+    log.log("  Найдено: listSavedNodes=" + (listSavedNodes != null) + ", btnShowMyDevice="
+        + (btnShowMyDevice != null) + ", btnAddNode=" + (btnAddNode != null) + ", btnSaveSettings="
+        + (btnSaveSettings != null) + ", btnResetTurn=" + (btnResetTurn != null) + ", cbAutoStart="
+        + (cbAutoStart != null) + ", cbBackground=" + (cbBackground != null) + ", cbUseTurn="
+        + (cbUseTurn != null) + ", editTurnUrl=" + (editTurnUrl != null) + ", editTurnUsername="
+        + (editTurnUsername != null) + ", editTurnCredential=" + (editTurnCredential != null)
+        + ", etCentralUrl=" + (etCentralUrl != null) + ", etCentralUsername="
+        + (etCentralUsername != null) + ", etCentralCredential=" + (etCentralCredential != null)
         + ", btnCentralClear=" + (btnCentralClear != null));
 
     checkViewNotNull(listSavedNodes, "list_saved_nodes");
@@ -217,8 +218,7 @@ public class SettingsActivity extends BaseActivity {
     listSavedNodes.setOnItemClickListener((parent, view, position, id) -> {
       try {
         TrustedNode node = nodeAdapter.getItem(position);
-        log.log("Выбран узел: " + node.getName() + " (id=" + node.getId() + ") "
-            + node.getKey());
+        log.log("Выбран узел: " + node.getName() + " (id=" + node.getId() + ") " + node.getKey());
         showNodeActionsDialog(node);
       } catch (Exception e) {
         logError("Ошибка выбора узла", e);
@@ -266,10 +266,10 @@ public class SettingsActivity extends BaseActivity {
       builder.setView(editText);
       builder.setPositiveButton("Копировать", (d, w) -> {
         try {
-          android.content.ClipboardManager clipboard =
-              (android.content.ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-          android.content.ClipData clip =
-              android.content.ClipData.newPlainText("Mealse данные", info);
+          android.content.ClipboardManager clipboard = (android.content.ClipboardManager) getSystemService(
+              Context.CLIPBOARD_SERVICE);
+          android.content.ClipData clip = android.content.ClipData.newPlainText("Mealse данные",
+              info);
           clipboard.setPrimaryClip(clip);
           Toast.makeText(this, "Скопировано в буфер", Toast.LENGTH_SHORT).show();
           log.log("Данные устройства скопированы в буфер");
@@ -390,13 +390,12 @@ public class SettingsActivity extends BaseActivity {
 
       // ========== РЕДАКТИРОВАНИЕ СУЩЕСТВУЮЩЕГО ==========
       if (existingNode != null) {
-        log.log("Ветка: редактирование существующего узла id=" + existingNode.getId()
-            + ", key=" + existingNode.getKey());
+        log.log("Ветка: редактирование существующего узла id=" + existingNode.getId() + ", key="
+            + existingNode.getKey());
 
         String preservedFp = existingNode.getFingerprint();
         boolean sameOwner = existingNode.getDeviceId() != null
-            && existingNode.getDeviceId().equals(deviceIdStr)
-            && existingNode.getIpAddress() != null
+            && existingNode.getDeviceId().equals(deviceIdStr) && existingNode.getIpAddress() != null
             && existingNode.getIpAddress().equals(ip);
         if (!sameOwner) {
           log.log("Редактирование: владелец узла изменился — сбрасываю fingerprint");
@@ -419,13 +418,13 @@ public class SettingsActivity extends BaseActivity {
         boolean saved = nodeManager.saveNode(node, selfFp, selfDeviceId);
         if (!saved) {
           log.warn("saveNode вернул false — узел не сохранён (self?)");
-          Toast.makeText(this, "Узел не сохранён: похоже, это ваше устройство",
-              Toast.LENGTH_LONG).show();
+          Toast.makeText(this, "Узел не сохранён: похоже, это ваше устройство", Toast.LENGTH_LONG)
+              .show();
           return;
         }
 
-        log.log("Узел обновлён: id=" + node.getId() + ", name=" + node.getName()
-            + " (" + node.getKey() + ")");
+        log.log("Узел обновлён: id=" + node.getId() + ", name=" + node.getName() + " ("
+            + node.getKey() + ")");
         loadNodeList();
         Toast.makeText(this, "Устройство обновлено", Toast.LENGTH_SHORT).show();
         return;
@@ -438,8 +437,8 @@ public class SettingsActivity extends BaseActivity {
       log.log("Найдено узлов с deviceId=" + deviceIdStr + ": " + existingByDeviceId.size());
 
       if (!existingByDeviceId.isEmpty()) {
-        showDeviceIdConflictDialog(existingByDeviceId, name, ip, port, deviceIdStr,
-            selfFp, selfDeviceId);
+        showDeviceIdConflictDialog(existingByDeviceId, name, ip, port, deviceIdStr, selfFp,
+            selfDeviceId);
         return;
       }
 
@@ -463,8 +462,8 @@ public class SettingsActivity extends BaseActivity {
         return;
       }
 
-      log.log("Новый узел добавлен: id=" + node.getId() + ", name=" + node.getName()
-          + " (" + node.getKey() + ")");
+      log.log("Новый узел добавлен: id=" + node.getId() + ", name=" + node.getName() + " ("
+          + node.getKey() + ")");
       loadNodeList();
       Toast.makeText(this, "Устройство добавлено", Toast.LENGTH_SHORT).show();
 
@@ -473,8 +472,8 @@ public class SettingsActivity extends BaseActivity {
     }
   }
 
-  private void showDeviceIdConflictDialog(List<TrustedNode> existingNodes, String name,
-      String ip, int port, String deviceIdStr, String selfFp, String selfDeviceId) {
+  private void showDeviceIdConflictDialog(List<TrustedNode> existingNodes, String name, String ip,
+      int port, String deviceIdStr, String selfFp, String selfDeviceId) {
     try {
       final String suggestedName = name + " (" + (existingNodes.size() + 1) + ")";
       final String sharedId = existingNodes.get(0).getId();
@@ -485,22 +484,21 @@ public class SettingsActivity extends BaseActivity {
         msg.append("• ").append(n.getName()).append(" — ").append(n.getKey()).append("\n");
       }
       msg.append("\nНовая запись будет создана с именем:\n");
-      msg.append("• ").append(suggestedName).append(" — ").append(ip).append(":")
-          .append(port).append("\n\n");
+      msg.append("• ").append(suggestedName).append(" — ").append(ip).append(":").append(port)
+          .append("\n\n");
       msg.append("Старые узлы останутся без изменений.");
 
-      log.log("showDeviceIdConflictDialog: sharedId=" + sharedId
-          + ", suggestedName=" + suggestedName + ", existingNodes=" + existingNodes.size());
+      log.log("showDeviceIdConflictDialog: sharedId=" + sharedId + ", suggestedName="
+          + suggestedName + ", existingNodes=" + existingNodes.size());
 
       new AlertDialog.Builder(this).setTitle("Устройство с таким ID уже есть")
-          .setMessage(msg.toString())
-          .setPositiveButton("Создать новый узел", (d, w) -> {
+          .setMessage(msg.toString()).setPositiveButton("Создать новый узел", (d, w) -> {
             TrustedNode node = new TrustedNode(sharedId, suggestedName, ip, port, deviceIdStr,
                 null);
 
             if (selfFp != null && selfFp.equals(node.getFingerprint())) {
-              Toast.makeText(this, "Fingerprint совпадает с вашим устройством",
-                  Toast.LENGTH_LONG).show();
+              Toast.makeText(this, "Fingerprint совпадает с вашим устройством", Toast.LENGTH_LONG)
+                  .show();
               return;
             }
 
@@ -512,9 +510,7 @@ public class SettingsActivity extends BaseActivity {
             } else {
               Toast.makeText(this, "Не удалось сохранить узел", Toast.LENGTH_LONG).show();
             }
-          })
-          .setNegativeButton("Отмена", (d, w) -> d.dismiss())
-          .show();
+          }).setNegativeButton("Отмена", (d, w) -> d.dismiss()).show();
     } catch (Exception e) {
       logError("Ошибка showDeviceIdConflictDialog", e);
     }
@@ -638,8 +634,8 @@ public class SettingsActivity extends BaseActivity {
             return;
           }
 
-          boolean ok = nodeManager.updateNodeMode(node.getId(), node.getIpAddress(),
-              node.getPort(), newMode, gwIp, gwPort);
+          boolean ok = nodeManager.updateNodeMode(node.getId(), node.getIpAddress(), node.getPort(),
+              newMode, gwIp, gwPort);
 
           if (ok) {
             log.log("Режим узла обновлён: key=" + node.getKey() + ", mode=" + newMode);
@@ -675,8 +671,8 @@ public class SettingsActivity extends BaseActivity {
   private void showDeleteConfirmation(TrustedNode node) {
     try {
       new AlertDialog.Builder(this).setTitle("Удалить устройство?")
-          .setMessage("Вы уверены, что хотите удалить «" + node.getName() + "» ("
-              + node.getKey() + ")?")
+          .setMessage(
+              "Вы уверены, что хотите удалить «" + node.getName() + "» (" + node.getKey() + ")?")
           .setPositiveButton("Удалить", (d, w) -> {
             try {
               log.log("Удаляем узел: key=" + node.getKey() + ", name=" + node.getName());
@@ -687,9 +683,7 @@ public class SettingsActivity extends BaseActivity {
               logError("Ошибка удаления узла", e);
             }
             d.dismiss();
-          })
-          .setNegativeButton("Отмена", (d, w) -> d.dismiss())
-          .show();
+          }).setNegativeButton("Отмена", (d, w) -> d.dismiss()).show();
     } catch (Exception e) {
       logError("Ошибка showDeleteConfirmation", e);
     }
@@ -715,9 +709,7 @@ public class SettingsActivity extends BaseActivity {
               logError("Ошибка сброса TURN", e);
             }
             d.dismiss();
-          })
-          .setNegativeButton("Отмена", (d, w) -> d.dismiss())
-          .show();
+          }).setNegativeButton("Отмена", (d, w) -> d.dismiss()).show();
     } catch (Exception e) {
       logError("Ошибка resetTurnConfig", e);
     }
@@ -730,9 +722,12 @@ public class SettingsActivity extends BaseActivity {
   private void onCentralClearClicked() {
     log.log("onCentralClearClicked START");
     try {
-      if (etCentralUrl != null) etCentralUrl.setText("");
-      if (etCentralUsername != null) etCentralUsername.setText("");
-      if (etCentralCredential != null) etCentralCredential.setText("");
+      if (etCentralUrl != null)
+        etCentralUrl.setText("");
+      if (etCentralUsername != null)
+        etCentralUsername.setText("");
+      if (etCentralCredential != null)
+        etCentralCredential.setText("");
       iceConfigManager.clearCentralServer();
       Toast.makeText(this, "Центральный сервер очищен", Toast.LENGTH_SHORT).show();
     } catch (Exception e) {
@@ -773,14 +768,17 @@ public class SettingsActivity extends BaseActivity {
       boolean runBackground = getSharedPreferences("mealse_settings", MODE_PRIVATE)
           .getBoolean("run_background", true);
 
-      if (cbAutoStart != null) cbAutoStart.setChecked(autoStart);
-      if (cbBackground != null) cbBackground.setChecked(runBackground);
+      if (cbAutoStart != null)
+        cbAutoStart.setChecked(autoStart);
+      if (cbBackground != null)
+        cbBackground.setChecked(runBackground);
 
-      log.log("Настройки загружены: autoStart=" + autoStart
-          + ", runBackground=" + runBackground);
+      log.log("Настройки загружены: autoStart=" + autoStart + ", runBackground=" + runBackground);
 
       loadTurnIntoViews();
       loadCentralIntoViews();
+      initLogLocationViews();
+      initPermissionViews();
     } catch (Exception e) {
       logError("Ошибка loadSettings", e);
     }
@@ -788,8 +786,10 @@ public class SettingsActivity extends BaseActivity {
 
   private void loadTurnIntoViews() {
     try {
-      if (cbUseTurn != null) cbUseTurn.setChecked(iceConfigManager.isTurnEnabled());
-      if (editTurnUrl != null) editTurnUrl.setText(iceConfigManager.getTurnUrl());
+      if (cbUseTurn != null)
+        cbUseTurn.setChecked(iceConfigManager.isTurnEnabled());
+      if (editTurnUrl != null)
+        editTurnUrl.setText(iceConfigManager.getTurnUrl());
       if (editTurnUsername != null)
         editTurnUsername.setText(iceConfigManager.getTurnUsername());
       if (editTurnCredential != null)
@@ -810,381 +810,6 @@ public class SettingsActivity extends BaseActivity {
         etCentralUsername.setText(iceConfigManager.getCentralServerUsername());
       if (etCentralCredential != null)
         etCentralCredential.setText(iceConfigManager.getCentralServerCredential());
-    } catch (Exception e) {
-      logError("Ошибка loadCentralIntoViews", e);
-    }
-  }
-
-  private void saveAll() {
-    log.log("saveAll START");
-    try {
-      getSharedPreferences("mealse_settings", MODE_PRIVATE).edit()
-          .putBoolean("auto_start", cbAutoStart != null && cbAutoStart.isChecked())
-          .putBoolean("run_background", cbBackground != null && cbBackground.isChecked())
-          .apply();
-
-      if (cbUseTurn != null) {
-        iceConfigManager.setTurnEnabled(cbUseTurn.isChecked());
-      }
-      String url = editTurnUrl != null ? editTurnUrl.getText().toString().trim() : null;
-      String username = editTurnUsername != null
-          ? editTurnUsername.getText().toString().trim() : null;
-      String credential = editTurnCredential != null
-          ? editTurnCredential.getText().toString().trim() : null;
-      iceConfigManager.setTurnConfig(url, username, credential);
-
-      String centralUrl = etCentralUrl != null
-          ? etCentralUrl.getText().toString().trim() : null;
-      String centralUsername = etCentralUsername != null
-          ? etCentralUsername.getText().toString().trim() : null;
-      String centralCredential = etCentralCredential != null
-          ? etCentralCredential.getText().toString().trim() : null;
-
-      if (centralUrl != null && !centralUrl.isEmpty()) {
-        iceConfigManager.setCentralServerConfig(centralUrl, centralUsername, centralCredential);
-      } else {
-        iceConfigManager.clearCentralServer();
-      }
-
-      Toast.makeText(this, "Настройки сохранены", Toast.LENGTH_SHORT).show();
-      finish();
-    } catch (Exception e) {
-      logError("Ошибка saveAll", e);
-    }
-  }
-
-  // ============================================================
-  // Хелперы
-  // ============================================================
-
-  private String generateNodeId() {
-    return "node_" + Long.toHexString(System.currentTimeMillis());
-  }
-
-  private void logError(String message, Throwable e) {
-    if (log != null) {
-      log.logError(message, e);
-    } else {
-      Log.e(TAG, message, e);
-    }
-  }
-}�злов пуст");
-        Toast.makeText(this, "Список узлов пуст. Добавьте узел сначала.", Toast.LENGTH_SHORT)
-            .show();
-        return;
-      }
-
-      log.log("Узлов для выбора: " + nodes.size());
-
-      String[] names = new String[nodes.size()];
-      for (int i = 0; i < nodes.size(); i++) {
-        TrustedNode n = nodes.get(i);
-        names[i] = n.getName() + " (" + n.getKey() + ")";
-      }
-
-      new AlertDialog.Builder(this).setTitle("Выберите узел для проверки")
-          .setItems(names, (d, which) -> {
-            selectedNodeForCheck = nodes.get(which);
-            performNodeCheck(selectedNodeForCheck);
-          }).setNegativeButton("Отмена", null).show();
-    } catch (Exception e) {
-      logError("Ошибка onCheckNodeClicked", e);
-    }
-  }
-
-  private void performNodeCheck(TrustedNode node) {
-    if (node == null) {
-      log.warn("performNodeCheck: node == null");
-      return;
-    }
-
-    if (pingInProgress) {
-      log.warn("performNodeCheck: проверка уже идёт");
-      Toast.makeText(this, "Проверка уже идёт", Toast.LENGTH_SHORT).show();
-      return;
-    }
-
-    final String ip = node.getIpAddress();
-    final int port = node.getPort();
-    final String name = node.getName();
-    final String key = node.getKey();
-
-    log.log("performNodeCheck START: " + name + " (" + key + ")");
-    pingInProgress = true;
-
-    AlertDialog progressDialog;
-    try {
-      progressDialog = new AlertDialog.Builder(this).setTitle("Проверка узла")
-          .setMessage("Проверяю:\n" + name + "\n" + key + "...").setCancelable(false).create();
-      progressDialog.show();
-    } catch (Exception e) {
-      logError("Ошибка создания progressDialog", e);
-      pingInProgress = false;
-      return;
-    }
-
-    new Thread(() -> {
-      long startTime = System.currentTimeMillis();
-      String result;
-      boolean success = false;
-
-      try {
-        log.log("ping: создаём Socket");
-        Socket socket = new Socket();
-
-        log.log("ping: connect(" + ip + ":" + port + ", timeout=3000)");
-        socket.connect(new InetSocketAddress(ip, port), 3000);
-        socket.close();
-
-        long elapsed = System.currentTimeMillis() - startTime;
-        log.log("ping OK: " + key + " за " + elapsed + " мс");
-
-        success = true;
-        result = "✅ Узел доступен\n\n" + "Имя: " + name + "\n" + "Адрес: " + key + "\n" + "Время: "
-            + elapsed + " мс";
-
-        // ★ Обновляем lastSeenTimestamp — узел жив. IP не меняем.
-        try {
-          TrustedNode fresh = nodeManager.findByIpPort(ip, port);
-          if (fresh != null) {
-            fresh.touchLastSeen(fresh.getLastSeenNetwork());
-            nodeManager.saveNode(fresh);
-            log.log("performNodeCheck: touchLastSeen для key=" + key);
-          }
-        } catch (Exception e) {
-          log.logError("performNodeCheck: ошибка touchLastSeen", e);
-        }
-
-      } catch (SocketTimeoutException e) {
-        log.logError("ping TIMEOUT: " + key, e);
-        result = "⏱ Таймаут подключения (3 сек)\n\n" + "Узел: " + name + "\n" + "Адрес: " + key
-            + "\n\n" + "Возможные причины:\n" + "• Устройство выключено / не в сети\n"
-            + "• AP Isolation на роутере\n" + "• Устройства в разных подсетях\n"
-            + "• Брандмауэр блокирует порт\n" + "• Устройство сменило IP (Wi-Fi → 4G)";
-
-      } catch (ConnectException e) {
-        String msg = e.getMessage() != null ? e.getMessage() : "";
-        log.logError("ping ConnectException: " + msg, e);
-
-        if (msg.contains("ECONNREFUSED") || msg.contains("Connection refused")) {
-          result = "🔴 Узел в сети, но сервер не запущен\n\n" + "Узел: " + name + "\n" + "Адрес: "
-              + key + "\n\n" + "→ Запустите «Сервер» на устройстве " + name;
-        } else if (msg.contains("EHOSTUNREACH") || msg.contains("No route to host")) {
-          result = "🔴 Узел НЕДОСТУПЕН в сети\n\n" + "Узел: " + name + "\n" + "Адрес: " + key
-              + "\n\n" + "→ Проверьте:\n" + "• Оба устройства в одной Wi-Fi сети?\n"
-              + "• AP Isolation выключен на роутере?\n" + "• IP-адрес " + ip + " актуален?";
-        } else if (msg.contains("ENETUNREACH") || msg.contains("Network is unreachable")) {
-          result = "🔴 Нет доступа к сети\n\n" + "→ Проверьте, что у обоих устройств есть Wi-Fi";
-        } else {
-          result = "🔴 Ошибка подключения\n\n" + "Узел: " + name + "\n" + "Адрес: " + key + "\n"
-              + "Ошибка: " + msg;
-        }
-
-      } catch (UnknownHostException e) {
-        log.logError("ping UnknownHost: " + ip, e);
-        result = "🔴 Неизвестный хост\n\n" + "Адрес: " + ip + "\n" + "→ Проверьте формат IP-адреса";
-
-      } catch (Exception e) {
-        String msg = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
-        log.logError("ping Exception: " + msg, e);
-        result = "🔴 Неожиданная ошибка\n\n" + "Узел: " + name + "\n" + "Адрес: " + key + "\n"
-            + "Ошибка: " + msg;
-      }
-
-      final String finalResult = result;
-      final boolean finalSuccess = success;
-
-      runOnUiThread(() -> {
-        try {
-          if (progressDialog.isShowing()) {
-            progressDialog.dismiss();
-          }
-
-          AlertDialog.Builder builder = new AlertDialog.Builder(SettingsActivity.this)
-              .setTitle(finalSuccess ? "✅ Узел доступен" : "❌ Узел недоступен")
-              .setMessage(finalResult).setPositiveButton("OK", null);
-
-          if (!finalSuccess) {
-            builder.setNeutralButton("Путь логов", (d, w) -> {
-              String logPath = MealseLogger.getLogDirPath(SettingsActivity.this);
-              Toast.makeText(SettingsActivity.this, "Логи: " + logPath, Toast.LENGTH_LONG).show();
-            });
-          }
-
-          builder.show();
-        } catch (Exception e) {
-          logError("Ошибка показа результата ping", e);
-        } finally {
-          pingInProgress = false;
-        }
-      });
-
-    }, "NodeCheckThread").start();
-  }
-
-  // ============================================================
-  // Остановка FileTransferService
-  // ============================================================
-
-  private void stopFileTransferService() {
-    log.log("stopFileTransferService START");
-    try {
-      new AlertDialog.Builder(this).setTitle("Остановить передачу файлов?")
-          .setMessage("Сервер передачи файлов будет остановлен. " + "Активные передачи прервутся.")
-          .setPositiveButton("Остановить", (d, w) -> {
-            try {
-              Intent intent = new Intent(this, FileTransferService.class);
-              intent.setAction(FileTransferService.ACTION_STOP_SERVER);
-              if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                startForegroundService(intent);
-              } else {
-                startService(intent);
-              }
-              log.log("FileTransferService: отправлен ACTION_STOP_SERVER");
-              Toast.makeText(this, "Сервис передачи файлов остановлен", Toast.LENGTH_SHORT).show();
-            } catch (Exception e) {
-              logError("Ошибка остановки FileTransferService", e);
-            }
-            d.dismiss();
-          }).setNegativeButton("Отмена", (d, w) -> d.dismiss()).show();
-    } catch (Exception e) {
-      logError("Ошибка stopFileTransferService", e);
-    }
-  }
-
-  // ============================================================
-  // TURN
-  // ============================================================
-
-  private void resetTurnConfig() {
-    log.log("resetTurnConfig START");
-    try {
-      new AlertDialog.Builder(this).setTitle("Сбросить TURN?")
-          .setMessage("Настройки TURN будут сброшены на публичный openrelay, "
-              + "центральный сервер будет очищен.")
-          .setPositiveButton("Сбросить", (d, w) -> {
-            try {
-              iceConfigManager.resetToDefaults();
-              loadTurnIntoViews();
-              loadCentralIntoViews();
-              log.log("TURN и центральный сервер сброшены");
-              Toast.makeText(this, "Настройки сброшены", Toast.LENGTH_SHORT).show();
-            } catch (Exception e) {
-              logError("Ошибка сброса TURN", e);
-            }
-            d.dismiss();
-          }).setNegativeButton("Отмена", (d, w) -> d.dismiss()).show();
-    } catch (Exception e) {
-      logError("Ошибка resetTurnConfig", e);
-    }
-  }
-
-  // ============================================================
-  // Центральный сервер
-  // ============================================================
-
-  private void onCentralClearClicked() {
-    log.log("onCentralClearClicked START");
-    try {
-      if (etCentralUrl != null)
-        etCentralUrl.setText("");
-      if (etCentralUsername != null)
-        etCentralUsername.setText("");
-      if (etCentralCredential != null)
-        etCentralCredential.setText("");
-      iceConfigManager.clearCentralServer();
-      Toast.makeText(this, "Центральный сервер очищен", Toast.LENGTH_SHORT).show();
-      log.log("Центральный сервер очищен");
-    } catch (Exception e) {
-      logError("Ошибка onCentralClearClicked", e);
-    }
-  }
-
-  // ============================================================
-  // Список узлов
-  // ============================================================
-
-  private void loadNodeList() {
-    try {
-      List<TrustedNode> nodes = nodeManager.getAllNodes();
-      log.log("loadNodeList: узлов=" + nodes.size());
-
-      nodeAdapter = new NodeAdapter(this, nodes);
-      nodeAdapter.setOnGatewayToggleListener((node, enabled) -> {
-        log.log("Gateway toggle: " + node.getName() + " (key=" + node.getKey() + ") → " + enabled);
-        try {
-          nodeManager.saveNode(node);
-          log.log("Gateway state сохранён в NodeManager");
-        } catch (Exception e) {
-          logError("Ошибка сохранения gateway state", e);
-        }
-      });
-      listSavedNodes.setAdapter(nodeAdapter);
-
-      log.log("loadNodeList: adapter установлен");
-    } catch (Exception e) {
-      logError("Ошибка loadNodeList", e);
-    }
-  }
-
-  // ============================================================
-  // Настройки
-  // ============================================================
-
-  private void loadSettings() {
-    log.log("loadSettings START");
-    try {
-      boolean autoStart = getSharedPreferences("mealse_settings", MODE_PRIVATE)
-          .getBoolean("auto_start", true);
-      boolean runBackground = getSharedPreferences("mealse_settings", MODE_PRIVATE)
-          .getBoolean("run_background", true);
-
-      if (cbAutoStart != null)
-        cbAutoStart.setChecked(autoStart);
-      if (cbBackground != null)
-        cbBackground.setChecked(runBackground);
-
-      log.log("Настройки загружены: autoStart=" + autoStart + ", runBackground=" + runBackground);
-
-      loadTurnIntoViews();
-      loadCentralIntoViews();
-    } catch (Exception e) {
-      logError("Ошибка loadSettings", e);
-    }
-  }
-
-  private void loadTurnIntoViews() {
-    try {
-      if (cbUseTurn != null)
-        cbUseTurn.setChecked(iceConfigManager.isTurnEnabled());
-      if (editTurnUrl != null)
-        editTurnUrl.setText(iceConfigManager.getTurnUrl());
-      if (editTurnUsername != null) {
-        editTurnUsername.setText(iceConfigManager.getTurnUsername());
-      }
-      if (editTurnCredential != null) {
-        editTurnCredential.setText(iceConfigManager.getTurnCredential());
-      }
-      log.log("TURN поля заполнены");
-    } catch (Exception e) {
-      logError("Ошибка loadTurnIntoViews", e);
-    }
-  }
-
-  private void loadCentralIntoViews() {
-    try {
-      if (etCentralUrl != null) {
-        String url = iceConfigManager.getCentralServerUrl();
-        etCentralUrl.setText(url != null ? url : "");
-      }
-      if (etCentralUsername != null) {
-        etCentralUsername.setText(iceConfigManager.getCentralServerUsername());
-      }
-      if (etCentralCredential != null) {
-        etCentralCredential.setText(iceConfigManager.getCentralServerCredential());
-      }
-      log.log("Central server поля заполнены: url=" + iceConfigManager.getCentralServerUrl()
-          + ", enabled=" + iceConfigManager.isCentralServerEnabled());
     } catch (Exception e) {
       logError("Ошибка loadCentralIntoViews", e);
     }
@@ -1218,16 +843,9 @@ public class SettingsActivity extends BaseActivity {
 
       if (centralUrl != null && !centralUrl.isEmpty()) {
         iceConfigManager.setCentralServerConfig(centralUrl, centralUsername, centralCredential);
-        log.log("Центральный сервер сохранён: " + centralUrl);
       } else {
         iceConfigManager.clearCentralServer();
-        log.log("Центральный сервер пуст — очищен");
       }
-
-      log.log("Настройки сохранены: autoStart=" + (cbAutoStart != null && cbAutoStart.isChecked())
-          + ", runBackground=" + (cbBackground != null && cbBackground.isChecked())
-          + ", turnEnabled=" + iceConfigManager.isTurnEnabled() + ", turnUrl=" + url
-          + ", centralUrl=" + centralUrl);
 
       Toast.makeText(this, "Настройки сохранены", Toast.LENGTH_SHORT).show();
       finish();
@@ -1237,80 +855,198 @@ public class SettingsActivity extends BaseActivity {
   }
 
   // ============================================================
-  // Хелперы
+  // Место хранения логов
   // ============================================================
 
-  private String generateNodeId() {
-    return "node_" + Long.toHexString(System.currentTimeMillis());
+  private void initLogLocationViews() {
+    rgLogLocation = findViewById(R.id.rg_log_location);
+    tvLogPath = findViewById(R.id.tv_log_path);
+    if (rgLogLocation == null)
+      return;
+
+    applyingLogLocation = true;
+    rgLogLocation
+        .check(MealseLogger.isInternalLog(this) ? R.id.rb_log_internal : R.id.rb_log_external);
+    applyingLogLocation = false;
+
+    updateLogPath();
+
+    rgLogLocation.setOnCheckedChangeListener((group, checkedId) -> {
+      if (applyingLogLocation)
+        return;
+      applyLogLocation(checkedId == R.id.rb_log_internal ? MealseLogger.LOG_LOC_INTERNAL
+          : MealseLogger.LOG_LOC_EXTERNAL);
+    });
   }
 
-  private String generateOneTimeCode() {
-    return String.format("%04d", new Random().nextInt(10000));
-  }
-
-  private void logError(String message, Throwable e) {
-    if (log != null) {
-      log.logError(message, e);
-    } else {
-      Log.e(TAG, message, e);
+  private void applyLogLocation(String loc) {
+    getSharedPreferences(MealseLogger.SETTINGS_PREFS, MODE_PRIVATE).edit()
+        .putString(MealseLogger.KEY_LOG_LOCATION, loc).apply();
+    try {
+      MealseLogger.resetAll(); // новые логи пойдут в выбранное место
+    } catch (Throwable t) {
+      logError("Ошибка resetAll логов", t);
     }
-  }
-}=============================================
-
-  private String generateNodeId() {
-    return "node_" + Long.toHexString(System.currentTimeMillis());
-  }
-
-  private String generateOneTimeCode() {
-    return String.format("%04d", new Random().nextInt(10000));
+    updateLogPath();
+    Toast.makeText(this,
+        "Логи: "
+            + (MealseLogger.LOG_LOC_INTERNAL.equals(loc) ? "внутренняя память" : "внешняя память"),
+        Toast.LENGTH_SHORT).show();
   }
 
-  private void logError(String message, Throwable e) {
-    if (log != null) {
-      log.logError(message, e);
-    } else {
-      Log.e(TAG, message, e);
+  private void updateLogPath() {
+    if (tvLogPath != null)
+      tvLogPath.setText(MealseLogger.getLogDirPath(this));
+  }
+
+  // ============================================================
+  // Разрешения
+  // ============================================================
+
+  private void initPermissionViews() {
+    swAllFiles = bindPermSwitch(R.id.sw_all_files, K_ALL_FILES);
+    swStorage = bindPermSwitch(R.id.sw_storage_legacy, K_STORAGE);
+    swCamera = bindPermSwitch(R.id.sw_camera, K_CAMERA);
+    swMic = bindPermSwitch(R.id.sw_mic, K_MIC);
+    swNearby = bindPermSwitch(R.id.sw_nearby, K_NEARBY);
+    swNotif = bindPermSwitch(R.id.sw_notifications, K_NOTIF);
+    applyPermVisibility();
+    refreshPermissions();
+  }
+
+  private Switch bindPermSwitch(int id, final int kind) {
+    Switch sw = findViewById(id);
+    if (sw == null) {
+      if (log != null)
+        log.warn("initPermissionViews: нет view id=" + id);
+      return null;
     }
-  }
-}tBoolean("run_background", cbBackground != null && cbBackground.isChecked())
-          .apply();
-
-      if (cbUseTurn != null) {
-        iceConfigManager.setTurnEnabled(cbUseTurn.isChecked());
+    sw.setOnClickListener(v -> {
+      boolean granted = isGrantedKind(kind);
+      sw.setChecked(granted); // показываем фактическое состояние
+      if (kind == K_ALL_FILES) {
+        openAllFilesSettings();
+        return;
       }
-      String url = editTurnUrl != null ? editTurnUrl.getText().toString().trim() : null;
-      String username = editTurnUsername != null
-          ? editTurnUsername.getText().toString().trim() : null;
-      String credential = editTurnCredential != null
-          ? editTurnCredential.getText().toString().trim() : null;
-      iceConfigManager.setTurnConfig(url, username, credential);
-
-      String centralUrl = etCentralUrl != null
-          ? etCentralUrl.getText().toString().trim() : null;
-      String centralUsername = etCentralUsername != null
-          ? etCentralUsername.getText().toString().trim() : null;
-      String centralCredential = etCentralCredential != null
-          ? etCentralCredential.getText().toString().trim() : null;
-
-      if (centralUrl != null && !centralUrl.isEmpty()) {
-        iceConfigManager.setCentralServerConfig(centralUrl, centralUsername, centralCredential);
-        log.log("Центральный сервер сохранён: " + centralUrl);
+      String perm = permFor(kind);
+      if (perm == null)
+        return;
+      if (!granted) {
+        try {
+          requestPermissions(new String[] { perm }, REQ_PERMS);
+        } catch (Throwable t) {
+          logError("Ошибка запроса разрешения " + perm, t);
+          openAppSettings();
+        }
       } else {
-        iceConfigManager.clearCentralServer();
-        log.log("Центральный сервер пуст — очищен");
+        Toast.makeText(this, "Отключите разрешение в системных настройках", Toast.LENGTH_LONG)
+            .show();
+        openAppSettings();
       }
+    });
+    return sw;
+  }
 
-      log.log("Настройки сохранены: autoStart="
-          + (cbAutoStart != null && cbAutoStart.isChecked())
-          + ", runBackground=" + (cbBackground != null && cbBackground.isChecked())
-          + ", turnEnabled=" + iceConfigManager.isTurnEnabled()
-          + ", turnUrl=" + url
-          + ", centralUrl=" + centralUrl);
+  private void applyPermVisibility() {
+    // MANAGE_EXTERNAL_STORAGE — с Android 11
+    setPermRow(swAllFiles, Build.VERSION.SDK_INT >= 30);
+    // READ_EXTERNAL_STORAGE объявлен с maxSdkVersion=29
+    setPermRow(swStorage, Build.VERSION.SDK_INT <= 29);
+    // POST_NOTIFICATIONS — runtime с Android 13
+    setPermRow(swNotif, Build.VERSION.SDK_INT >= 33);
+  }
 
-      Toast.makeText(this, "Настройки сохранены", Toast.LENGTH_SHORT).show();
-      finish();
+  private void setPermRow(Switch sw, boolean visible) {
+    if (sw == null)
+      return;
+    View parent = (sw.getParent() instanceof View) ? (View) sw.getParent() : null;
+    if (parent != null)
+      parent.setVisibility(visible ? View.VISIBLE : View.GONE);
+  }
+
+  private void refreshPermissions() {
+    setPermChecked(swAllFiles, K_ALL_FILES);
+    setPermChecked(swStorage, K_STORAGE);
+    setPermChecked(swCamera, K_CAMERA);
+    setPermChecked(swMic, K_MIC);
+    setPermChecked(swNearby, K_NEARBY);
+    setPermChecked(swNotif, K_NOTIF);
+  }
+
+  private void setPermChecked(Switch sw, int kind) {
+    if (sw != null)
+      sw.setChecked(isGrantedKind(kind));
+  }
+
+  private String permFor(int kind) {
+    switch (kind) {
+      case K_STORAGE:
+        return Manifest.permission.READ_EXTERNAL_STORAGE;
+      case K_CAMERA:
+        return Manifest.permission.CAMERA;
+      case K_MIC:
+        return Manifest.permission.RECORD_AUDIO;
+      case K_NEARBY:
+        return Build.VERSION.SDK_INT >= 33 ? Manifest.permission.NEARBY_WIFI_DEVICES
+            : Manifest.permission.ACCESS_FINE_LOCATION;
+      case K_NOTIF:
+        return Manifest.permission.POST_NOTIFICATIONS;
+      default:
+        return null;
+    }
+  }
+
+  private boolean isGrantedKind(int kind) {
+    try {
+      if (kind == K_ALL_FILES) {
+        return Build.VERSION.SDK_INT < 30 || Environment.isExternalStorageManager();
+      }
+      String perm = permFor(kind);
+      return perm != null && checkSelfPermission(perm) == PackageManager.PERMISSION_GRANTED;
+    } catch (Throwable t) {
+      return false;
+    }
+  }
+
+  @Override
+  public void onRequestPermissionsResult(int requestCode, String[] permissions,
+      int[] grantResults) {
+    super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+    if (requestCode == REQ_PERMS)
+      refreshPermissions();
+  }
+
+  private void openAllFilesSettings() {
+    try {
+      Intent i = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION);
+      i.setData(Uri.parse("package:" + getPackageName()));
+      startActivity(i);
     } catch (Exception e) {
-      logError("Ошибка saveAll", e);
+      try {
+        startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
+      } catch (Exception e2) {
+        openAppSettings();
+      }
+    }
+  }
+
+  private void openAppSettings() {
+    try {
+      Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+      i.setData(Uri.parse("package:" + getPackageName()));
+      startActivity(i);
+    } catch (Exception e) {
+      Toast.makeText(this, "Откройте настройки приложения вручную", Toast.LENGTH_LONG).show();
+    }
+  }
+
+  @Override
+  protected void onResume() {
+    super.onResume();
+    try {
+      refreshPermissions();
+    } catch (Throwable t) {
+      logError("Ошибка refreshPermissions", t);
     }
   }
 
@@ -1320,10 +1056,6 @@ public class SettingsActivity extends BaseActivity {
 
   private String generateNodeId() {
     return "node_" + Long.toHexString(System.currentTimeMillis());
-  }
-
-  private String generateOneTimeCode() {
-    return String.format("%04d", new Random().nextInt(10000));
   }
 
   private void logError(String message, Throwable e) {

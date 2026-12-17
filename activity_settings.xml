@@ -82,6 +82,210 @@
             android:layout_marginBottom="12dp"
             android:checked="true" />
 
+        <!-- ============ Место хранения логов ============ -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Место хранения логов"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:textColor="#4A5568"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="12dp" />
+
+        <RadioGroup
+            android:id="@+id/rg_log_location"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="#FFFFFF"
+            android:padding="12dp"
+            android:layout_marginBottom="8dp">
+
+            <RadioButton
+                android:id="@+id/rb_log_external"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Внешняя память (как сейчас)"
+                android:textSize="15sp"
+                android:checked="true" />
+
+            <RadioButton
+                android:id="@+id/rb_log_internal"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Внутренняя память (📦 Приложение/MealseLogs)"
+                android:textSize="15sp" />
+        </RadioGroup>
+
+        <TextView
+            android:id="@+id/tv_log_path"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="12sp"
+            android:textColor="#718096"
+            android:layout_marginBottom="16dp" />
+
+        <!-- ============ Разрешения ============ -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Разрешения"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:textColor="#4A5568"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="12dp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="#FFFFFF"
+            android:padding="12dp"
+            android:layout_marginBottom="8dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:paddingTop="8dp"
+                android:paddingBottom="8dp">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Доступ ко всем файлам"
+                    android:textSize="15sp"
+                    android:textColor="#2D3748" />
+
+                <Switch
+                    android:id="@+id/sw_all_files"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:paddingTop="8dp"
+                android:paddingBottom="8dp">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Доступ к памяти"
+                    android:textSize="15sp"
+                    android:textColor="#2D3748" />
+
+                <Switch
+                    android:id="@+id/sw_storage_legacy"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:paddingTop="8dp"
+                android:paddingBottom="8dp">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Камера"
+                    android:textSize="15sp"
+                    android:textColor="#2D3748" />
+
+                <Switch
+                    android:id="@+id/sw_camera"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:paddingTop="8dp"
+                android:paddingBottom="8dp">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Микрофон"
+                    android:textSize="15sp"
+                    android:textColor="#2D3748" />
+
+                <Switch
+                    android:id="@+id/sw_mic"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:paddingTop="8dp"
+                android:paddingBottom="8dp">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Устройства рядом / геолокация"
+                    android:textSize="15sp"
+                    android:textColor="#2D3748" />
+
+                <Switch
+                    android:id="@+id/sw_nearby"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:paddingTop="8dp"
+                android:paddingBottom="8dp">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Уведомления"
+                    android:textSize="15sp"
+                    android:textColor="#2D3748" />
+
+                <Switch
+                    android:id="@+id/sw_notifications"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Включение — системным запросом. Отключение и «все файлы» — в системных настройках приложения."
+            android:textSize="12sp"
+            android:textColor="#718096"
+            android:layout_marginBottom="16dp" />
+
         <!-- ============ TURN ============ -->
         <TextView
             android:layout_width="wrap_content"

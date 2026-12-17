@@ -45,6 +45,21 @@ public class MealseLogger {
   private static final SimpleDateFormat TS_FORMAT = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS",
       Locale.getDefault());
 
+  public static final String SETTINGS_PREFS = "mealse_settings";
+  public static final String KEY_LOG_LOCATION = "log_location";
+  public static final String LOG_LOC_EXTERNAL = "external";
+  public static final String LOG_LOC_INTERNAL = "internal";
+
+  /** Выбрано ли хранение логов во внутренней памяти (📦 Приложение/MealseLogs). */
+  public static boolean isInternalLog(Context c) {
+    try {
+      return LOG_LOC_INTERNAL.equals(c.getSharedPreferences(SETTINGS_PREFS, Context.MODE_PRIVATE)
+          .getString(KEY_LOG_LOCATION, LOG_LOC_EXTERNAL));
+    } catch (Throwable t) {
+      return false;
+    }
+  }
+
   /**
    * ★ НОВОЕ: batched writer для общего лога (mealse_all.txt).
    *
@@ -212,7 +227,17 @@ public class MealseLogger {
    * Порядок: 1. /storage/emulated/0/MealseLogs/ (публичная, если доступна) 2. getExternalFilesDir()/MealseLogs/ (app-specific) 3. null → вызывающий использует внутреннее хранилище
    */
   public static File resolveLogDir(Context context) {
-    // 1. Пытаемся создать публичную папку в корне внешнего хранилища
+    // ★ Настройка: внутренняя память — сразу getFilesDir()/MealseLogs
+    if (isInternalLog(context)) {
+      File dir = new File(context.getFilesDir(), LOG_DIR_NAME);
+      if (!dir.exists()) {
+        // noinspection ResultOfMethodCallIgnored
+        dir.mkdirs();
+      }
+      return dir;
+    }
+
+    // 1. Публичная папка в корне внешнего хранилища
     File publicDir = tryPublicLogDir();
     if (publicDir != null && canWrite(publicDir)) {
       return publicDir;
